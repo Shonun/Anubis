@@ -1,0 +1,12 @@
+{
+  "name": "anubis-desktop",
+  "version": "1.0.8",
+  "description": "Anubis Desktop Client für den Sprachassistenten",
+  "main": "main.js",
+  "author": "technic-solution",
+  "license": "UNLICENSED",
+  "allowScripts": {
+    "electron@37.10.3": true,
+    "electron-winstaller@5.4.0": true
+  }
+}

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Anubis Web-Suche</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b1622;
+      color: #e8f4ff;
+      font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+    }
+    main { max-width: 860px; margin: 0 auto; padding: 28px 22px 40px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    .muted { color: #9db6c9; margin: 0 0 18px; }
+    .search-row { display: flex; gap: 10px; }
+    input {
+      flex: 1; min-width: 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #294b68;
+      background: #0e2435;
+      color: #e8f4ff;
+      font: inherit;
+      outline: none;
+    }
+    input:focus { border-color: #5ab7ff; box-shadow: 0 0 0 3px rgba(90, 183, 255, .15); }
+    button {
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #45a4ff;
+      color: #061725;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { min-height: 20px; margin: 12px 0; color: #9db6c9; }
+    #error { color: #ff9b9b; margin: 8px 0; white-space: pre-wrap; }
+    #results { display: grid; gap: 10px; margin-top: 16px; }
+    .result {
+      padding: 13px 14px;
+      border: 1px solid #213b51;
+      border-radius: 12px;
+      background: #0e1f2d;
+    }
+    .result a { color: #8ed6ff; text-decoration: none; font-weight: 650; }
+    .result a:hover { text-decoration: underline; }
+    .result .snippet { color: #b9cfde; margin-top: 5px; }
+    .empty { color: #9db6c9; padding: 18px 0; }
+    .hint { color: #7895aa; font-size: 12px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Anubis Web-Suche</h1>
+  <p class="muted">Suche direkt über den lokalen Anubis Helper. Die Treffer werden hier angezeigt; für eine Antwort kannst du sie anschließend in den Chat geben.</p>
+  <div class="search-row">
+    <input id="query" type="search" placeholder="Was suchen? z. B. Wetter Gießen" autocomplete="off">
+    <button id="go">Suchen</button>
+  </div>
+  <div id="status">Bereit.</div>
+  <div id="error" hidden></div>
+  <div id="results"></div>
+  <div class="hint">Hinweis: Der Helper muss laufen (Tray → Helper starten). Die Treffer kommen über den Helper; je nach Suchtreffer können sie generisch sein.</div>
+</main>
+<script>
+  const queryEl = document.getElementById('query');
+  const goBtn = document.getElementById('go');
+  const statusEl = document.getElementById('status');
+  const errorEl = document.getElementById('error');
+  const resultsEl = document.getElementById('results');
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  function clearError() {
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+  }
+
+  function renderResults(results) {
+    resultsEl.replaceChildren();
+    if (!Array.isArray(results) || !results.length) {
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = 'Keine Treffer gefunden.';
+      resultsEl.appendChild(p);
+      return;
+    }
+    for (const item of results) {
+      const card = document.createElement('article');
+      card.className = 'result';
+
+      const link = document.createElement('a');
+      link.href = item.url || '#';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = item.title || item.url || 'Treffer';
+
+      const snippet = document.createElement('div');
+      snippet.className = 'snippet';
+      snippet.textContent = item.snippet || '';
+
+      card.append(link, snippet);
+      resultsEl.appendChild(card);
+    }
+  }
+
+  async function runSearch() {
+    const query = queryEl.value.trim();
+    clearError();
+    if (!query) {
+      statusEl.textContent = 'Bitte eine Suche eingeben.';
+      return;
+    }
+    if (!window.anubisSearch || !window.anubisSearch.search) {
+      showError('Die IPC-Verbindung ist nicht verfügbar. Bitte den Desktop-Client neu starten.');
+      return;
+    }
+    goBtn.disabled = true;
+    statusEl.textContent = 'Suche läuft …';
+    try {
+      const data = await window.anubisSearch.search(query, 5);
+      if (!data || data.ok !== true) {
+        throw new Error((data && data.error) || 'Der Helper konnte keine Treffer liefern.');
+      }
+      renderResults(data.results || []);
+      statusEl.textContent = 'Treffer geladen.';
+    } catch (err) {
+      statusEl.textContent = 'Suche nicht erfolgreich.';
+      showError('Der Helper antwortet nicht. Bitte zuerst Tray → Helper starten.\n\n' + (err && err.message ? err.message : String(err)));
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  goBtn.addEventListener('click', runSearch);
+  queryEl.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') runSearch();
+  });
+  queryEl.focus();
+</script>
+</body>
+</html>
